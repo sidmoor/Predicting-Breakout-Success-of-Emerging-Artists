@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="80b896eb-626b-4f3a-af71-8c02a8d41e74" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/Braden - Data Cleaning.ipynb" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/release_dataset.csv" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/lb_top_artists_cache.csv" beforeDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Jupyter Notebook" />
+      </list>
+    </option>
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "git-widget-placeholder": "Gab---EDA",
+    "last_opened_file_path": "C:/Users/gabri/Documents/School/SIADS 699/Project Repo/Predicting-Breakout-Success-of-Emerging-Artists"
+  }
+}]]></component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="C:\Users\gabri\Documents\School\SIADS 699\Project Repo\Predicting-Breakout-Success-of-Emerging-Artists" />
+    </key>
+  </component>
+  <component name="TaskManager">
+    <servers />
+  </component>
+</project>
