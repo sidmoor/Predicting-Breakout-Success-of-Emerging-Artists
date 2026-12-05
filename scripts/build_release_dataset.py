@@ -22,6 +22,7 @@ from release_impact.config import INTERIM, PANEL_END_EXCL, PANEL_START, PRE_WEEK
 from release_impact.enrich import (artist_metadata, label_class, release_group_metadata,  # noqa: E402
                                    release_group_recordings)
 from release_impact.lb_dump import log  # noqa: E402
+from release_impact.release_calendar import add_calendar_features, write_calendar_quality  # noqa: E402
 
 STUDIO_TYPES = ["Album", "EP", "Single"]
 MIN_PRE_LISTENERS = 20     # mean weekly unique listeners over weeks -12..-1
@@ -324,6 +325,8 @@ def main():
     ds["is_friday_release"] = ds["release_dow"] == 4
     ds["release_month"] = ds["release_date"].dt.month
     ds["is_q4"] = ds["release_month"] >= 10
+    # Group F: US holidays (+/-7 days), season, industry events, crowding, platform seasonality
+    ds = add_calendar_features(ds, pd.read_parquet(P["platform_week"]))
     ds["is_clean"] = ds["n_other_releases_nearby"] == 0
     ds["split"] = pd.cut(ds["release_date"], [pd.Timestamp("1900-01-01")] + [s[1] for s in SPLITS],
                          labels=[s[0] for s in SPLITS], right=False).astype(str)
@@ -341,6 +344,7 @@ def main():
     ds.to_parquet(out, index=False)
     log(f"Saved {out}: {len(ds):,} rows x {ds.shape[1]} columns")
     write_quality(ds, quality)
+    write_calendar_quality(ds, PROCESSED / "release_dataset_quality.md")
 
 
 def md(df):
