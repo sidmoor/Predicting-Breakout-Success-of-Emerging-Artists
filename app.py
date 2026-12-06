@@ -3,23 +3,28 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import pickle
+import json
 from datetime import date, timedelta
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 from release_impact.release_calendar import us_holidays
+from scripts.build_prediction_figures import file_hash
 
 st.set_page_config(page_title="Release Impact Forecaster", layout="wide")
 
 @st.cache_data
 def load_data():
+    # Load release dataset with calendar and listener metrics
     data = pd.read_csv(Path(__file__).parent / "release_dataset_calendar.csv")
     data["release_date"] = pd.to_datetime(data["release_date"], errors="coerce")
     return data
 
 
 def calendar_prediction_features(release_date, history):
+    # Extract calendar and market features for a hypothetical release on release_date
+    # Uses artist's historical release patterns to estimate seasonal and competitive context
     release_date = pd.Timestamp(release_date)
     t0_week = release_date + pd.Timedelta(days=(4 - release_date.day_of_week) % 7)
 
@@ -39,6 +44,7 @@ def calendar_prediction_features(release_date, history):
         & christmas_dates.lt(t0_week)
     ).any()
 
+    # Extract seasonal patterns from artist's historical release schedule
     weekly_history = history[
         ["t0_week", "days_to_wrapped", "days_to_grammy_cutoff", "n_releases_same_week"]
     ].copy()
@@ -78,10 +84,13 @@ def calendar_prediction_features(release_date, history):
     }
 
 
-def make_prediction_input(profile, release_date, history, features):
+def make_prediction_input(profile, release_date, release_type, history, features):
+    # Prepare input vector for the prediction model by combining listener history,
+    # calendar features, and release metadata into a single feature row
     prediction = profile.reindex(features).to_dict()
     latest_release_date = profile["release_date"]
     prediction.update(calendar_prediction_features(release_date, history))
+    prediction["release_type"] = release_type
     prediction["n_prior_releases"] = profile["n_prior_releases"] + 1
     prediction["days_since_last_release"] = (
         (pd.Timestamp(release_date) - latest_release_date).days
@@ -92,23 +101,27 @@ def make_prediction_input(profile, release_date, history, features):
 
 df = load_data()
 
+# User input section: select artist and planned release parameters
 st.title("Release Impact Forecaster")
 artists = sorted(df["artist_name"].dropna().unique())
 artist = st.selectbox(
-    "Search for an artist", artists, index=None, placeholder="Choose an artist"
+    "Search for an artist", artists, index=None, placeholder="Choose an artist", width=300
 )
 
 st.subheader("Future release")
+release_type = st.selectbox("Planned release type", ["Single", "Album"], width=300)
 today = date.today()
 minimum_release_date = today + timedelta(days=1)
 release_date = st.date_input(
     "Planned release date",
     value=today + timedelta(days=30),
     min_value=minimum_release_date,
+    width=300
 )
 
 @st.cache_resource
 def load_model():
+    # Load trained random forest classifier and associated metadata
     path = Path(__file__).parent / "random_forest_pipeline.pkl"
     with path.open("rb") as file:
         artifact = pickle.load(file)
@@ -121,6 +134,7 @@ def load_model():
 if artist is None:
     st.stop()
 
+# Retrieve the artist's most recent release to use as a listener-history baseline
 artist_releases = df.loc[df["artist_name"].eq(artist)].sort_values("release_date")
 profile = artist_releases.iloc[-1]
 genres = profile["mb_genres"]
@@ -138,15 +152,22 @@ for column, label, value in [
         st.caption(label)
         st.write(value if pd.notna(value) else "Not available")
 
+# Load model and validate compatibility with dataset
 artifact = load_model()
 features = artifact["features"]
+if "release_type" not in features:
+    raise ValueError(
+        "The saved model does not include release type. Retrain it using "
+        "logistic_model_training_and_evaluation.ipynb."
+    )
 missing_columns = sorted(set(features) - set(df.columns))
 if missing_columns:
     raise ValueError(
         f"The release dataset is missing model feature columns: {', '.join(missing_columns)}"
     )
 
-prediction_input = make_prediction_input(profile, release_date, df, features)
+# Generate prediction for the planned release
+prediction_input = make_prediction_input(profile, release_date, release_type, df, features)
 model = artifact["model"]
 classes = list(model.classes_)
 if 1 not in classes:
@@ -168,6 +189,7 @@ with result_col:
     else:
         st.info(f"Predicted no sustained growth (model threshold: {threshold:.0%})")
 
+# Check for missing features that the model will impute from training data
 missing_input_features = prediction_input.columns[
     prediction_input.isna().any()
 ].tolist()
@@ -180,12 +202,11 @@ st.caption(
     f"Uses listener-history features from the artist's latest recorded release "
     f"({profile['release_date']:%b %Y}) as a proxy for the planned release. "
     "Calendar and market-crowding estimates use comparable historical weeks. "
-    "Sustained growth means listener activity stays at least 30% above baseline "
+    "Sustained growth means listener activity stays at least 20% above baseline "
     "in weeks 8-11 after release. "
     "This estimate is not a guarantee of future performance."
 )
-with st.expander("Prediction inputs"):
-    st.dataframe(prediction_input, hide_index=True, width="stretch")
+
 
 st.subheader("Releases and listener metrics")
 columns = {
@@ -198,6 +219,7 @@ columns = {
 }
 st.dataframe(artist_releases[list(columns)], hide_index=True, column_config=columns)
 
+# Figure 1: Time series of artist's listener activity around past releases
 st.subheader("Figure 1: Release impact on listening")
 st.caption(
     "All dated albums and singles for the selected artist are marked by vertical lines "
@@ -225,6 +247,7 @@ if undated_count:
 if chart_releases.empty:
     st.info("No albums or singles with valid release dates are available for this artist.")
 else:
+    # Prepare data for visualization: separate baseline and outcome periods
     baseline = chart_releases[["release_name", "release_type", "release_date"]].assign(
         period="12 weeks before",
         date=chart_releases["release_date"] - pd.Timedelta(weeks=6.5),
@@ -248,6 +271,7 @@ else:
             labelOverlap="greedy",
             grid=True,
         )
+        # Overlay release markers (vertical lines) showing when each release occurred
         release_markers = alt.Chart(chart_releases).mark_rule(
             strokeWidth=3
         ).encode(
@@ -268,6 +292,7 @@ else:
                 alt.Tooltip("release_date:T", title="Release date", format="%Y-%m-%d"),
             ],
         )
+        # Connect listener averages to show listener trends
         averages = alt.Chart(chart_data).mark_line(
             point=True, strokeDash=[5, 4], strokeWidth=4,
         ).encode(
@@ -286,3 +311,4 @@ else:
             width="stretch",
             alt="Average weekly listeners around album and single releases",
         )
+
