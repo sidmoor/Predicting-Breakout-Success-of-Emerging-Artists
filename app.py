@@ -109,7 +109,7 @@ release_date = st.date_input(
 
 @st.cache_resource
 def load_model():
-    path = Path(__file__).parent / "logistic_pipeline.pkl"
+    path = Path(__file__).parent / "random_forest_pipeline.pkl"
     with path.open("rb") as file:
         artifact = pickle.load(file)
     if not isinstance(artifact, dict) or not {
@@ -180,7 +180,7 @@ st.caption(
     f"Uses listener-history features from the artist's latest recorded release "
     f"({profile['release_date']:%b %Y}) as a proxy for the planned release. "
     "Calendar and market-crowding estimates use comparable historical weeks. "
-    "Sustained growth means listener activity stays at least 20% above baseline "
+    "Sustained growth means listener activity stays at least 30% above baseline "
     "in weeks 8-11 after release. "
     "This estimate is not a guarantee of future performance."
 )
