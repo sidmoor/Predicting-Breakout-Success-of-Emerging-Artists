@@ -216,16 +216,38 @@ st.caption(
 )
 
 
-# Figure 1: Time series of artist's listener activity around past releases
-st.subheader("Release impact on listening", text_alignment="center")
-st.caption(
+chart_slot = st.container()
+chart_slot.subheader("Release impact on listening", text_alignment="center")
+chart_slot.caption(
     "All dated albums and singles for the selected artist are marked by vertical lines "
     "(gray dashed for albums and blue dotted for singles). Points show "
     "the average weekly unique listeners in the 12 weeks before and 4 weeks "
     "after each release, placed approximately at the midpoint of each window. "
     "The dashed line connects these averages, including overlapping windows, and  "
     "it does not show observed weekly counts. Hover over points or release "
-    "markers for details."
+    "markers for details. Select a release in the table to highlight it."
+)
+
+st.subheader("Releases and listener metrics", text_alignment="center")
+columns = {
+    "release_name": "Release Name",
+    "release_type": "Release Type",
+    "release_date": "Release Date",
+    "pre_listeners_12w": "Listeners Before (12 Weeks)",
+    "post_listeners_4w": "Listeners After (4 Weeks)",
+    "lift_4w": "Listener Lift (4 Weeks)",
+}
+event = st.dataframe(
+    artist_releases[list(columns)],
+    hide_index=True,
+    column_config=columns,
+    on_select="rerun",
+    selection_mode="single-row",
+    key=f"releases_{artist}",
+)
+selected_index = (
+    artist_releases.index[event.selection.rows[0]]
+    if event.selection.rows else None
 )
 
 chart_releases = artist_releases.loc[
@@ -239,18 +261,20 @@ undated_count = chart_releases["release_date"].isna().sum()
 chart_releases = chart_releases.dropna(subset=["release_date"])
 
 if undated_count:
-    st.caption(f"{undated_count} album or single release(s) without a valid date are not shown.")
+    chart_slot.caption(f"{undated_count} album or single release(s) without a valid date are not shown.")
 
 if chart_releases.empty:
-    st.info("No albums or singles with valid release dates are available for this artist.")
+    chart_slot.info("No albums or singles with valid release dates are available for this artist.")
 else:
     # Prepare data for visualization: separate baseline and outcome periods
-    baseline = chart_releases[["release_name", "release_type", "release_date"]].assign(
+    chart_releases["release_index"] = chart_releases.index
+    chart_columns = ["release_name", "release_type", "release_date", "release_index"]
+    baseline = chart_releases[chart_columns].assign(
         period="12 weeks before",
         date=chart_releases["release_date"] - pd.Timedelta(weeks=6.5),
         listeners=chart_releases["pre_listeners_12w"],
     )
-    outcome = chart_releases[["release_name", "release_type", "release_date"]].assign(
+    outcome = chart_releases[chart_columns].assign(
         period="4 weeks after",
         date=chart_releases["release_date"] + pd.Timedelta(weeks=2.5),
         listeners=chart_releases["post_listeners_4w"],
@@ -259,7 +283,7 @@ else:
     chart_data = chart_data.loc[chart_data["listeners"].ge(0)].sort_values("date")
 
     if chart_data.empty:
-        st.info("No listener averages are available for these albums or singles.")
+        chart_slot.info("No listener averages are available for these albums or singles.")
     else:
         date_axis = alt.Axis(
             format="%b %Y",
@@ -303,19 +327,37 @@ else:
                 alt.Tooltip("listeners:Q", title="Average listeners", format=".2f"),
             ],
         )
-        st.altair_chart(
-            (release_markers + averages).properties(height=320),
+        chart = release_markers + averages
+        if selected_index is not None:
+            selected_release = chart_releases.loc[chart_releases.index == selected_index]
+            if selected_release.empty:
+                chart_slot.info("The selected release is not shown in the chart.")
+            else:
+                highlight = alt.Chart(selected_release).mark_rule(
+                    color="#FF4B4B", strokeWidth=5
+                ).encode(
+                    x="release_date:T",
+                    tooltip=[
+                        alt.Tooltip("release_name:N", title="Release"),
+                        alt.Tooltip("release_type:N", title="Release type"),
+                        alt.Tooltip("release_date:T", title="Release date", format="%Y-%m-%d"),
+                    ],
+                )
+                selected_points = alt.Chart(
+                    chart_data.loc[chart_data["release_index"] == selected_index]
+                ).mark_point(color="#FF4B4B", filled=True, size=120).encode(
+                    x="date:T",
+                    y="listeners:Q",
+                    tooltip=[
+                        alt.Tooltip("release_name:N", title="Release"),
+                        alt.Tooltip("period:N", title="Averaging window"),
+                        alt.Tooltip("listeners:Q", title="Average listeners", format=".2f"),
+                    ],
+                )
+                chart = chart + highlight + selected_points
+
+        chart_slot.altair_chart(
+            chart.properties(height=320),
             width="stretch",
             alt="Average weekly listeners around album and single releases",
         )
-
-st.subheader("Releases and listener metrics", text_alignment="center")
-columns = {
-    "release_name": "Release Name",
-    "release_type": "Release Type",
-    "release_date": "Release Date",
-    "pre_listeners_12w": "Listeners Before (12 Weeks)",
-    "post_listeners_4w": "Listeners After (4 Weeks)",
-    "lift_4w": "Listener Lift (4 Weeks)",
-}
-st.dataframe(artist_releases[list(columns)], hide_index=True, column_config=columns)
