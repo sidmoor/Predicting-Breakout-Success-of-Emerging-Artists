@@ -10,7 +10,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 from release_impact.release_calendar import us_holidays
-from scripts.build_prediction_figures import file_hash
 
 st.set_page_config(page_title="Release Impact Forecaster", layout="wide")
 
@@ -102,22 +101,30 @@ def make_prediction_input(profile, release_date, release_type, history, features
 df = load_data()
 
 # User input section: select artist and planned release parameters
-st.title("Release Impact Forecaster")
-artists = sorted(df["artist_name"].dropna().unique())
-artist = st.selectbox(
-    "Search for an artist", artists, index=None, placeholder="Choose an artist", width=300
+st.title("Release Impact Forecaster", text_alignment="center")
+st.caption(
+    "Explore an artist's listening history and plan a future release.",
+    text_alignment="center",
 )
 
-st.subheader("Future release")
-release_type = st.selectbox("Planned release type", ["Single", "Album"], width=300)
+artists = sorted(df["artist_name"].dropna().unique())
 today = date.today()
 minimum_release_date = today + timedelta(days=1)
-release_date = st.date_input(
-    "Planned release date",
-    value=today + timedelta(days=30),
-    min_value=minimum_release_date,
-    width=300
-)
+with st.container(border=True):
+    st.subheader("Plan a release", text_alignment="center")
+    artist_col, type_col, date_col = st.columns([2, 1, 1])
+    with artist_col:
+        artist = st.selectbox(
+            "Search for an artist", artists, index=None, placeholder="Choose an artist"
+        )
+    with type_col:
+        release_type = st.selectbox("Planned release type", ["Single", "Album"])
+    with date_col:
+        release_date = st.date_input(
+            "Planned release date",
+            value=today + timedelta(days=30),
+            min_value=minimum_release_date,
+        )
 
 @st.cache_resource
 def load_model():
@@ -132,6 +139,7 @@ def load_model():
     return artifact
 
 if artist is None:
+    st.info("Choose an artist to see their release history and forecast.")
     st.stop()
 
 # Retrieve the artist's most recent release to use as a listener-history baseline
@@ -141,14 +149,14 @@ genres = profile["mb_genres"]
 if pd.notna(genres):
     genres = ", ".join(genre.strip().title() for genre in genres.split(";"))
 
-st.subheader(artist)
+st.subheader(artist, text_alignment="center")
 type_col, area_col, genre_col = st.columns([1, 1, 2])
 for column, label, value in [
     (type_col, ":material/person:  Artist type", profile["artist_type"]),
     (area_col, ":material/location_on:  Area", profile["area"]),
     (genre_col, ":material/music_note:  Genres", genres),
 ]:
-    with column.container(border=True):
+    with column.container(border=True, height="stretch"):
         st.caption(label)
         st.write(value if pd.notna(value) else "Not available")
 
@@ -179,10 +187,10 @@ threshold = float(artifact["threshold"])
 if not 0 <= threshold <= 1:
     raise ValueError("The saved model threshold must be between 0 and 1.")
 
-st.subheader("Sustained-growth prediction")
-metric_col, result_col = st.columns([1, 2])
+st.subheader("Sustained-growth prediction", text_alignment="center")
+_, metric_col, result_col, _ = st.columns([1, 4, 6, 1], vertical_alignment="center")
 with metric_col:
-    st.metric("Probability of sustained growth", f"{probability:.1%}")
+    st.metric("Probability of sustained growth", f"{probability:.1%}", border=True)
 with result_col:
     if probability >= threshold:
         st.success(f"Predicted sustained growth (model threshold: {threshold:.0%})")
@@ -208,19 +216,8 @@ st.caption(
 )
 
 
-st.subheader("Releases and listener metrics")
-columns = {
-    "release_name": "Release Name",
-    "release_type": "Release Type",
-    "release_date": "Release Date",
-    "pre_listeners_12w": "Listeners Before (12 Weeks)",
-    "post_listeners_4w": "Listeners After (4 Weeks)",
-    "lift_4w": "Listener Lift (4 Weeks)",
-}
-st.dataframe(artist_releases[list(columns)], hide_index=True, column_config=columns)
-
 # Figure 1: Time series of artist's listener activity around past releases
-st.subheader("Figure 1: Release impact on listening")
+st.subheader("Release impact on listening", text_alignment="center")
 st.caption(
     "All dated albums and singles for the selected artist are marked by vertical lines "
     "(gray dashed for albums and blue dotted for singles). Points show "
@@ -312,3 +309,13 @@ else:
             alt="Average weekly listeners around album and single releases",
         )
 
+st.subheader("Releases and listener metrics", text_alignment="center")
+columns = {
+    "release_name": "Release Name",
+    "release_type": "Release Type",
+    "release_date": "Release Date",
+    "pre_listeners_12w": "Listeners Before (12 Weeks)",
+    "post_listeners_4w": "Listeners After (4 Weeks)",
+    "lift_4w": "Listener Lift (4 Weeks)",
+}
+st.dataframe(artist_releases[list(columns)], hide_index=True, column_config=columns)
