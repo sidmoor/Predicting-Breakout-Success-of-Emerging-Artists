@@ -235,10 +235,15 @@ columns = {
     "release_date": "Release Date",
     "pre_listeners_12w": "Listeners Before (12 Weeks)",
     "post_listeners_4w": "Listeners After (4 Weeks)",
-    "lift_4w": "Listener Lift (4 Weeks)",
+    "lift_4w": st.column_config.NumberColumn(
+        "Listener Lift (4 Weeks)", format="%+.1f%%"
+    ),
 }
+table_data = artist_releases[list(columns)].copy()
+# lift_4w is a post/pre ratio (1.45 = 45% above baseline); show the change as a percent
+table_data["lift_4w"] = (table_data["lift_4w"] - 1) * 100
 event = st.dataframe(
-    artist_releases[list(columns)],
+    table_data,
     hide_index=True,
     column_config=columns,
     on_select="rerun",
