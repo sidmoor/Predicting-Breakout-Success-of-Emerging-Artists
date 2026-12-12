@@ -43,7 +43,7 @@ Steps 1 to 3 take several hours and only need to run when the data changes. To r
 
 Access the working application here: [Open the Release Impact Forecaster](https://predicting-release-impact.streamlit.app/).
 
-You do not need to install dependencies or run any code to use the published app. The instructions below are for running it locally.
+If the app is asleep, you’ll see a prompt to click **“Yes, get this app back up!”** You do not need to install dependencies or run any code to use the published app. 
 
 ## Optional: Run the app locally
 
