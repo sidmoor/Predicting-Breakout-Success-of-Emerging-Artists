@@ -39,7 +39,13 @@ Steps 1 to 3 take several hours and only need to run when the data changes. To r
 | `data/processed/release_dataset.csv` | An earlier 69-column export without calendar features. Superseded by `release_dataset_calendar.csv`. |
 | `MusicBrainzDataImport.ipynb`, `emerging_artist_features_*.csv`, `lb_top_artists_cache.csv` | From the earlier breakout-artist approach. Not used by the pipeline, notebook or app. |
 
-## Quick start: run the app
+## Use the published application
+
+Access the working application here: [Open the Release Impact Forecaster](https://predicting-release-impact.streamlit.app/).
+
+You do not need to install dependencies or run any code to use the published app. The instructions below are for running it locally.
+
+## Optional: Run the app locally
 
 ```
 pip install streamlit altair "pandas>=2.2" "numpy>=2" scikit-learn
